@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Detection & ANPR Dashboard</title>
+    <style>
+        :root {
+            --primary-color: #2196F3;
+            --primary-dark: #1565C0;
+            --success-color: #4CAF50;
+            --warning-color: #FF9800;
+            --error-color: #F44336;
+            --light-bg: #F5F5F5;
+            --card-bg: #FFFFFF;
+            --text-primary: #212121;
+            --text-secondary: #757575;
+            --border-color: #E0E0E0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--text-primary);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: var(--card-bg);
+            padding: 25px 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header h1::before {
+            content: "🚗";
+            font-size: 32px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--light-bg);
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.active {
+            background: var(--success-color);
+        }
+
+        .status-dot.inactive {
+            background: var(--text-secondary);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 18px 20px;
+            font-weight: 700;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-body {
+            padding: 25px;
+        }
+
+        /* Upload Section */
+        .upload-area {
+            border: 3px dashed var(--primary-color);
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: rgba(33, 150, 243, 0.02);
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary-dark);
+            background: rgba(33, 150, 243, 0.05);
+        }
+
+        .upload-area.dragover {
+            border-color: var(--success-color);
+            background: rgba(76, 175, 80, 0.08);
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .upload-area p {
+            margin: 8px 0;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .upload-area .highlight {
+            color: var(--primary-color);
+            font-weight: 700;
+        }
+
+        #videoInput {
+            display: none;
+        }
+
+        /* Video Preview */
+        .video-preview {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+            margin-bottom: 15px;
+        }
+
+        #liveVideo, #processedVideo, #liveStream {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .video-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-secondary);
+            font-size: 18px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* Processing Info */
+        .processing-info {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .info-item {
+            background: var(--light-bg);
+            padding: 12px 15px;
+            border-radius: 6px;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .info-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(33, 150, 243, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--light-bg);
+            color: var(--text-primary);
+            border: 2px solid var(--border-color);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            border-color: var(--primary-color);
+            background: rgba(33, 150, 243, 0.05);
+        }
+
+        .btn-success {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 0;
+            background: var(--light-bg);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-secondary);
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+        }
+
+        .tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+            background: white;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Table */
+        .table-wrapper {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        thead {
+            background: var(--light-bg);
+            position: sticky;
+            top: 0;
+        }
+
+        th {
+            padding: 12px;
+            text-align: left;
+            font-weight: 700;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        tr:hover {
+            background: var(--light-bg);
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .status-badge.overspeed {
+            background: rgba(244, 67, 54, 0.15);
+            color: var(--error-color);
+        }
+
+        .status-badge.normal {
+            background: rgba(76, 175, 80, 0.15);
+            color: var(--success-color);
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* Alert */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+            animation: slideIn 0.3s;
+        }
+
+        .alert-info {
+            background: rgba(33, 150, 243, 0.1);
+            color: var(--primary-color);
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .alert-success {
+            background: rgba(76, 175, 80, 0.1);
+            color: var(--success-color);
+            border-left: 4px solid var(--success-color);
+        }
+
+        .alert-error {
+            background: rgba(244, 67, 54, 0.1);
+            color: var(--error-color);
+            border-left: 4px solid var(--error-color);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-10px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        /* Download Links */
+        .download-links {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .download-link {
+            flex: 1;
+            min-width: 150px;
+            padding: 12px;
+            background: var(--light-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 6px;
+            text-align: center;
+            text-decoration: none;
+            color: var(--primary-color);
+            font-weight: 700;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .download-link:hover {
+            border-color: var(--primary-color);
+            background: rgba(33, 150, 243, 0.05);
+            transform: translateY(-2px);
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(33, 150, 243, 0.3);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Live Badge */
+        .live-badge {
+            display: inline-block;
+            background: var(--error-color);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            animation: pulse 2s infinite;
+        }
+
+        /* Responsive */
+        @media (max-width: 968px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                align-items: flex-start;
+            }
+
+            .processing-info {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .tabs {
+                flex-direction: column;
+            }
+
+            .tab-btn {
+                border-bottom: 2px solid var(--border-color) !important;
+                margin-bottom: 0;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .processing-info {
+                grid-template-columns: 1fr;
+            }
+
+            button {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .btn-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>Vehicle Detection & ANPR Dashboard</h1>
+            <div class="status-indicator">
+                <span class="status-dot active" id="statusDot"></span>
+                <span id="statusText">System Ready</span>
+            </div>
+        </div>
+
+        <!-- Alerts -->
+        <div id="alertContainer"></div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Left Panel - Input -->
+            <div class="card">
+                <div class="card-header">📤 Video Input</div>
+                <div class="card-body">
+                    <!-- Upload Section -->
+                    <div class="upload-area" id="uploadArea" onclick="document.getElementById('videoInput').click()">
+                        <div class="upload-icon">📹</div>
+                        <p><span class="highlight">Click to upload</span> or drag and drop</p>
+                        <p style="font-size: 12px;">MP4, WebM, or AVI (Max 500MB)</p>
+                    </div>
+                    <input type="file" id="videoInput" accept="video/*">
+
+                    <!-- Processing Info -->
+                    <div class="processing-info" style="margin-top: 20px;">
+                        <div class="info-item">
+                            <div class="info-label">Vehicles Detected</div>
+                            <div class="info-value" id="vehicleCount">0</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Frames Processed</div>
+                            <div class="info-value" id="frameCount">0</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Processing Time</div>
+                            <div class="info-value" id="processingTime">0s</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Status</div>
+                            <div class="info-value" id="processStatus"
+                                style="color: var(--text-secondary); font-size: 14px;">Idle</div>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="progress-container" id="progressContainer" style="display: none;">
+                        <div class="progress-bar" id="progressBar"></div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="btn-group" style="margin-top: 20px;">
+                        <button class="btn-primary" id="processBtn" onclick="processVideo()" disabled>
+                            ▶ Process Video
+                        </button>
+                        <button class="btn-secondary" id="clearBtn" onclick="clearAll()">
+                            🔄 Clear
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Live Processing Stream -->
+            <div class="card">
+                <div class="card-header">
+                    📺 Live Processing Stream
+                    <span class="live-badge" id="liveBadge" style="display: none; margin-left: auto;">🔴 LIVE</span>
+                </div>
+                <div class="card-body">
+                    <div class="video-preview" id="liveStreamContainer">
+                        <video id="liveVideoRTC" autoplay playsinline muted
+                            style="width: 100%; height: 100%; object-fit: contain; display: none; background: #000;"></video>
+                        <div class="video-placeholder" id="streamPlaceholder">
+                            Waiting for video processing to start...
+                        </div>
+                    </div>
+                    <div class="processing-info" style="margin-top: 15px;">
+                        <div class="info-item">
+                            <div class="info-label">Frames Processed</div>
+                            <div class="info-value" id="liveFrameCount">0</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Vehicles Detected</div>
+                            <div class="info-value" id="liveVehicleCount">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Output & Logs -->
+        <div class="card">
+            <div class="card-header">📊 Results & Logs</div>
+            <div class="card-body">
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="switchTab('processed')">Processed Video</button>
+                    <button class="tab-btn" onclick="switchTab('logs')">Vehicle Logs</button>
+                    <button class="tab-btn" onclick="switchTab('downloads')">Downloads</button>
+                </div>
+
+                <!-- Processed Video Tab -->
+                <div id="processed" class="tab-content active">
+                    <div class="video-preview" id="processedVideoContainer" style="margin-top: 15px;">
+                        <div class="video-placeholder">Processed video will appear here after processing.</div>
+                    </div>
+                </div>
+
+                <!-- Logs Tab -->
+                <div id="logs" class="tab-content">
+                    <div class="table-wrapper" style="margin-top: 15px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Vehicle ID</th>
+                                    <th>Type</th>
+                                    <th>License Plate</th>
+                                    <th>Speed (km/h)</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logsTable">
+                                <tr>
+                                    <td colspan="6" style="text-align: center; color: var(--text-secondary);">No logs
+                                        available. Process a video first.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Downloads Tab -->
+                <div id="downloads" class="tab-content">
+                    <div style="margin-top: 15px;">
+                        <div class="download-links" id="downloadLinks" style="display: none;">
+                            <a class="download-link" id="downloadVideo" href="#" download>
+                                📹 Download Video
+                            </a>
+                            <a class="download-link" id="downloadCSV" href="#" download>
+                                📋 Download CSV
+                            </a>
+                        </div>
+                        <div style="text-align: center; color: var(--text-secondary); padding: 40px 20px;"
+                            id="noDownloads">
+                            No files available for download. Process a video first.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State Management
+        let appState = {
+            videoFile: null,
+            videoURL: null,
+            isProcessing: false,
+            currentLogs: [],
+            processingStartTime: null,
+            outputVideo: null,
+            outputCSV: null
+        };
+
+        // Status polling interval
+        let statusInterval = null;
+
+        // Alert System
+        function showAlert(message, type = 'info') {
+            const alertContainer = document.getElementById('alertContainer');
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.innerHTML = `
+                <span>${type === 'info' ? 'ℹ️' : type === 'success' ? '✅' : '❌'}</span>
+                <span>${message}</span>
+            `;
+            alertContainer.appendChild(alertDiv);
+
+            setTimeout(() => {
+                alertDiv.style.animation = 'slideIn 0.3s reverse';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, 5000);
+        }
+
+        // File Upload Handler
+        const uploadArea = document.getElementById('uploadArea');
+        const videoInput = document.getElementById('videoInput');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFileSelect(e.dataTransfer.files[0]);
+        });
+
+        videoInput.addEventListener('change', (e) => {
+            handleFileSelect(e.target.files[0]);
+        });
+
+        function handleFileSelect(file) {
+            if (!file) return;
+
+            if (!file.type.startsWith('video/')) {
+                showAlert('Please select a valid video file', 'error');
+                return;
+            }
+
+            if (file.size > 500 * 1024 * 1024) {
+                showAlert('File size exceeds 500MB limit', 'error');
+                return;
+            }
+
+            appState.videoFile = file;
+            appState.videoURL = URL.createObjectURL(file);
+
+            document.getElementById('processBtn').disabled = false;
+            showAlert(`Video loaded: ${file.name}`, 'success');
+        }
+
+        // Process Video
+        async function processVideo() {
+            if (!appState.videoFile || appState.isProcessing) return;
+
+            appState.isProcessing = true;
+            appState.processingStartTime = Date.now();
+            document.getElementById('processBtn').disabled = true;
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('processStatus').textContent = 'Processing...';
+            document.getElementById('statusDot').classList.add('active');
+            document.getElementById('statusText').textContent = 'Processing Video';
+
+            // Show live stream (WebRTC)
+            document.getElementById('streamPlaceholder').style.display = 'none';
+            document.getElementById('liveBadge').style.display = 'inline-block';
+            await startWebRTC();
+
+            const formData = new FormData();
+            formData.append('file', appState.videoFile);
+
+            try {
+                const response = await fetch('http://localhost:8000/process_video/', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error('Processing failed');
+
+                const data = await response.json();
+
+                // Store paths for later
+                appState.outputVideo = data.output_video;
+                appState.outputCSV = data.output_csv;
+
+                console.log('Processing started:', data);
+                console.log('Output video path:', appState.outputVideo);
+                console.log('Output CSV path:', appState.outputCSV);
+
+                // Wait for processing to complete
+                await waitForProcessingComplete();
+
+                // Update UI with results
+                const processingTime = Math.round((Date.now() - appState.processingStartTime) / 1000);
+                document.getElementById('processingTime').textContent = processingTime + 's';
+                document.getElementById('processStatus').textContent = '✅ Done';
+
+                // Load processed video
+                const processedVideoContainer = document.getElementById('processedVideoContainer');
+                const videoUrl = `http://localhost:8000/download_video/?path=${encodeURIComponent(appState.outputVideo)}`;
+                processedVideoContainer.innerHTML = `<video id="processedVideo" src="${videoUrl}" controls></video>`;
+
+                // Setup downloads
+                document.getElementById('downloadVideo').href = `http://localhost:8000/download_video/?path=${encodeURIComponent(appState.outputVideo)}`;
+                document.getElementById('downloadCSV').href = `http://localhost:8000/download_csv/?path=${encodeURIComponent(appState.outputCSV)}`;
+                document.getElementById('downloadLinks').style.display = 'flex';
+                document.getElementById('noDownloads').style.display = 'none';
+
+                // Load and display logs
+                await loadLogs(appState.outputCSV);
+
+                showAlert('Video processed successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('processStatus').textContent = '❌ Error';
+                showAlert('Error processing video: ' + error.message, 'error');
+            } finally {
+                appState.isProcessing = false;
+                document.getElementById('processBtn').disabled = false;
+                document.getElementById('progressContainer').style.display = 'none';
+                document.getElementById('statusDot').classList.remove('active');
+                document.getElementById('statusText').textContent = 'System Ready';
+                stopStatusPolling();
+            }
+        }
+
+        // Wait for processing to complete
+        async function waitForProcessingComplete() {
+            return new Promise((resolve) => {
+                const startTime = Date.now();
+                const maxWaitTime = 300000; // 5 minutes max
+
+                const checkInterval = setInterval(async () => {
+                    try {
+                        const response = await fetch('http://localhost:8000/status');
+                        const data = await response.json();
+
+                        // Update live stats
+                        document.getElementById('liveFrameCount').textContent = data.stats.frame_count || 0;
+                        document.getElementById('liveVehicleCount').textContent = data.stats.vehicle_count || 0;
+                        document.getElementById('frameCount').textContent = data.stats.frame_count || 0;
+                        document.getElementById('vehicleCount').textContent = data.stats.vehicle_count || 0;
+                        document.getElementById('processStatus').textContent = data.stats.status || 'Processing';
+
+                        // Update progress
+                        const progress = Math.min((data.stats.frame_count / 400) * 100, 100);
+                        document.getElementById('progressBar').style.width = progress + '%';
+
+                        // Check if processing is complete
+                        if (!data.is_processing && data.stats.status === 'Completed') {
+                            clearInterval(checkInterval);
+                            console.log('Processing completed!');
+                            // Wait 2 seconds for files to be fully written
+                            setTimeout(() => resolve(), 2000);
+                        }
+
+                        // Timeout check
+                        if (Date.now() - startTime > maxWaitTime) {
+                            clearInterval(checkInterval);
+                            console.warn('Processing timeout');
+                            resolve();
+                        }
+                    } catch (error) {
+                        console.error('Status check error:', error);
+                    }
+                }, 500);
+            });
+        }
+
+        async function stopWebRTC() {
+            try {
+                if (appState.pc) {
+                    appState.pc.getSenders().forEach(s => { try { appState.pc.removeTrack(s); } catch (e) {} });
+                    appState.pc.close();
+                    appState.pc = null;
+                }
+            } catch (e) {}
+
+            const v = document.getElementById('liveVideoRTC');
+            if (v) {
+                v.srcObject = null;
+                v.style.display = 'none';
+            }
+        }
+
+        function stopStatusPolling() {
+            if (statusInterval) {
+                clearInterval(statusInterval);
+                statusInterval = null;
+            }
+
+            // Hide live badge
+            document.getElementById('liveBadge').style.display = 'none';
+        }
+
+        async function startWebRTC() {
+            if (appState.pc) return;
+                const videoEl = document.getElementById('liveVideoRTC');
+                const pc = new RTCPeerConnection({
+                iceServers: []
+            });
+            appState.pc = pc;
+
+            /* Ultra-low latency data channel */
+            const statsChannel = pc.createDataChannel("stats", {
+                ordered: false,
+                maxRetransmits: 0
+            });
+
+            statsChannel.onopen = () => {
+                console.log("⚡ Low-latency data channel ready");
+            };
+
+            statsChannel.onmessage = (event) => {
+                console.log("Data:", event.data);
+            };
+
+            /* Receive video only */
+            pc.addTransceiver('video', { direction: 'recvonly' });
+
+            pc.ontrack = (event) => {
+            if (event.track.kind === 'video') {
+                videoEl.srcObject = event.streams[0];
+                videoEl.style.display = 'block';
+            }
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        const res = await fetch('http://localhost:8000/webrtc/offer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                sdp: pc.localDescription.sdp,
+                type: pc.localDescription.type
+            })
+        });
+
+        if (!res.ok) {
+            const msg = await res.text();
+            throw new Error('WebRTC offer failed: ' + msg);
+        }
+
+        const answer = await res.json();
+        await pc.setRemoteDescription(answer);
+    }
+
+        // Load Logs
+        async function loadLogs(csvPath) {
+            try {
+                console.log('Loading logs from:', csvPath);
+                const response = await fetch(`http://localhost:8000/download_csv/?path=${encodeURIComponent(csvPath)}`);
+                
+                if (!response.ok) {
+                    console.error('Failed to load CSV:', response.status);
+                    return;
+                }
+
+                const csvText = await response.text();
+                const rows = csvText.trim().split('\n');
+                const tbody = document.getElementById('logsTable');
+                tbody.innerHTML = '';
+
+                if (rows.length <= 1) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">No vehicle detections in this video.</td></tr>';
+                    return;
+                }
+
+                // Skip header and display rows
+                for (let i = 1; i < rows.length && i <= 50; i++) {
+                    const columns = rows[i].split(',');
+                    if (columns.length >= 6) {
+                        const row = document.createElement('tr');
+                        const status = columns[7] && columns[7].trim() === 'OVERSPEED' ? 'overspeed' : 'normal';
+                        row.innerHTML = `
+                            <td>${columns[0] || '-'}</td>
+                            <td>#${columns[2] || '-'}</td>
+                            <td>${columns[3] || '-'}</td>
+                            <td>${columns[4] || '-'}</td>
+                            <td>${columns[6] ? parseFloat(columns[6]).toFixed(2) : '0.00'}</td>
+                            <td><span class="status-badge ${status}">${columns[7] || 'NORMAL'}</span></td>
+                        `;
+                        tbody.appendChild(row);
+                    }
+                }
+
+                console.log('Logs loaded successfully');
+            } catch (error) {
+                console.error('Error loading logs:', error);
+                showAlert('Could not load logs', 'error');
+            }
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            const tabs = document.querySelectorAll('.tab-content');
+            const buttons = document.querySelectorAll('.tab-btn');
+
+            tabs.forEach(tab => tab.classList.remove('active'));
+            buttons.forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Clear All
+        function clearAll() {
+            appState.videoFile = null;
+            appState.videoURL = null;
+            appState.currentLogs = [];
+            appState.outputVideo = null;
+            appState.outputCSV = null;
+
+            stopStatusPolling();
+
+            stopWebRTC();
+            document.getElementById('streamPlaceholder').style.display = 'flex';
+            document.getElementById('processedVideoContainer').innerHTML = '<div class="video-placeholder">Processed video will appear here after processing.</div>';
+            document.getElementById('logsTable').innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">No logs available. Process a video first.</td></tr>';
+            document.getElementById('downloadLinks').style.display = 'none';
+            document.getElementById('noDownloads').style.display = 'block';
+
+            document.getElementById('vehicleCount').textContent = '0';
+            document.getElementById('frameCount').textContent = '0';
+            document.getElementById('liveFrameCount').textContent = '0';
+            document.getElementById('liveVehicleCount').textContent = '0';
+            document.getElementById('processingTime').textContent = '0s';
+            document.getElementById('processStatus').textContent = 'Idle';
+            document.getElementById('progressBar').style.width = '0%';
+
+            document.getElementById('processBtn').disabled = true;
+
+            showAlert('Dashboard cleared', 'info');
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            showAlert('Dashboard initialized successfully', 'info');
+        });
+    </script>
+</body>
+
+</html>
