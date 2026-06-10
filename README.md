@@ -455,15 +455,15 @@ Track and identify vehicles in secured areas.
 
 # 👨‍💻 Author
 
-**Your Name**
+**SUSHANTH BANDARUPALLI**
 
-🎓 B.Tech – Computer Science Engineering
+🎓 B.Tech – Information Technology
 
-💻 Software Developer | Machine Learning Enthusiast | Computer Vision Engineer
+💻 Software Developer | Machine Learning Enthusiast 
 
-🐙 GitHub: https://github.com/yourusername
+🐙 GitHub: https://github.com/sushanthbandarupalli
 
-🔗 LinkedIn: https://linkedin.com/in/yourprofile
+🔗 LinkedIn: https://linkedin.com/in/sushanth-bandarupalli-18019b259/
 
 ---
 
